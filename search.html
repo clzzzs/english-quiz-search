@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>英语题库检索</title>
+<style>
+  :root {
+    --paper: #FBF7F0;
+    --ink: #1a1a1a;
+    --cinnabar: #C41E3A;
+    --indigo: #2B4C7E;
+    --card: #FFFFFF;
+    --border: #E8E0D5;
+    --muted: #8C7B6E;
+    --amber: #F0C040;
+    --tag-bg: #F5EFE6;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif SC", serif;
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Subtle paper texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 50%, rgba(196, 30, 58, 0.02) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 20%, rgba(43, 76, 126, 0.02) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+
+  /* Header */
+  header {
+    padding: 32px 0 20px;
+    text-align: center;
+  }
+
+  header h1 {
+    font-size: 1.5rem;
+    font-weight: 400;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+  }
+
+  header .subtitle {
+    font-size: 0.8rem;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .divider {
+    width: 32px;
+    height: 2px;
+    background: var(--cinnabar);
+    margin: 12px auto 0;
+    border-radius: 1px;
+  }
+
+  /* Search */
+  .search-wrap {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--paper);
+    padding: 12px 0 16px;
+  }
+
+  .search-box {
+    display: flex;
+    align-items: center;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0 16px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+
+  .search-box:focus-within {
+    border-color: var(--cinnabar);
+    box-shadow: 0 0 0 3px rgba(196, 30, 58, 0.08);
+  }
+
+  .search-box svg {
+    flex-shrink: 0;
+    color: var(--muted);
+    opacity: 0.6;
+  }
+
+  .search-box input {
+    flex: 1;
+    border: none;
+    outline: none;
+    padding: 14px 12px;
+    font-size: 1rem;
+    font-family: inherit;
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .search-box input::placeholder {
+    color: #B8A99A;
+  }
+
+  .clear-btn {
+    display: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: none;
+    background: #E8E0D5;
+    color: var(--muted);
+    font-size: 1rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    line-height: 1;
+    transition: background 0.2s;
+  }
+
+  .clear-btn:active { background: #D4C8B8; }
+  .clear-btn.visible { display: block; }
+
+  /* Stats */
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 4px 12px;
+    font-size: 0.78rem;
+    color: var(--muted);
+    letter-spacing: 0.03em;
+  }
+
+  /* Results */
+  .results { padding-bottom: 40px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 16px;
+    margin-bottom: 10px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card:active {
+    transform: scale(0.985);
+  }
+
+  /* Left accent bar */
+  .card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--indigo);
+    border-radius: 3px 0 0 3px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .card:hover::before { opacity: 1; }
+
+  .card .tag {
+    display: inline-block;
+    font-size: 0.68rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--cinnabar);
+    background: var(--tag-bg);
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-bottom: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  }
+
+  .card .q {
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: var(--ink);
+    margin-bottom: 12px;
+  }
+
+  .card .q mark {
+    background: #FFF3B0;
+    color: var(--ink);
+    padding: 1px 3px;
+    border-radius: 2px;
+  }
+
+  .card .a-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .card .a-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.06em;
+    color: var(--cinnabar);
+    text-transform: uppercase;
+    flex-shrink: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-weight: 600;
+  }
+
+  .card .a-val {
+    font-size: 1rem;
+    color: var(--indigo);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .card .a-val mark {
+    background: #FFF3B0;
+    color: var(--ink);
+    padding: 1px 3px;
+    border-radius: 2px;
+  }
+
+  /* Empty state */
+  .empty {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+
+  .empty .icon {
+    font-size: 3rem;
+    margin-bottom: 16px;
+    opacity: 0.3;
+  }
+
+  .empty p {
+    font-size: 0.9rem;
+    line-height: 1.6;
+  }
+
+  /* Card entrance animation */
+  .card {
+    animation: cardIn 0.35s ease both;
+  }
+
+  @keyframes cardIn {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Stagger delays for cards */
+  .card:nth-child(1) { animation-delay: 0.00s; }
+  .card:nth-child(2) { animation-delay: 0.04s; }
+  .card:nth-child(3) { animation-delay: 0.08s; }
+  .card:nth-child(4) { animation-delay: 0.12s; }
+  .card:nth-child(5) { animation-delay: 0.16s; }
+  .card:nth-child(6) { animation-delay: 0.20s; }
+  .card:nth-child(7) { animation-delay: 0.24s; }
+  .card:nth-child(8) { animation-delay: 0.28s; }
+  .card:nth-child(9) { animation-delay: 0.32s; }
+  .card:nth-child(10) { animation-delay: 0.36s; }
+
+  /* Pulse for answer reveal on tap */
+  @keyframes revealPulse {
+    0% { background: #FFF3B0; }
+    100% { background: transparent; }
+  }
+
+  .card.revealed .a-val {
+    animation: revealPulse 0.6s ease;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #D4C8B8; border-radius: 2px; }
+
+  /* Small screen tweaks */
+  @media (max-width: 380px) {
+    header h1 { font-size: 1.3rem; }
+    .card .q { font-size: 0.88rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>英语题库检索</h1>
+    <p class="subtitle">Chinese Culture &amp; Philosophy</p>
+    <div class="divider"></div>
+  </header>
+
+  <div class="search-wrap">
+    <div class="search-box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="8"/>
+        <path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input type="text" id="search" placeholder="输入关键词或题目..." autocomplete="off" autofocus>
+      <button class="clear-btn" id="clearBtn" aria-label="清除">&times;</button>
+    </div>
+    <div class="stats">
+      <span id="resultCount">共 56 道题目</span>
+      <span id="searchTime"></span>
+    </div>
+  </div>
+
+  <div class="results" id="results"></div>
+</div>
+
+<script>
+// Embedded question data
+var QUESTIONS = [
+  {"id":1,"category":"Confucianism","question":"In ancient China a gentleman was required to study \"six arts(六艺)\" which were ritual, music, archery, (carriage) driving, calligraphy and ______.","answer":"mathematics"},
+  {"id":2,"category":"Confucianism","question":"Confucianism is a school of thought represented by Confucius and ______.","answer":"Mencius"},
+  {"id":3,"category":"Confucianism","question":"\"The Analects of Confucius\" is a collection of about ______ sayings of Confucius and his major disciples, and their comments and answers to questions.","answer":"500"},
+  {"id":4,"category":"Confucianism","question":"In connection with humanity, Confucius mentioned many other virtues, such as justice, propriety, wisdom, trustworthiness, allegiance, ______, filial piety, fraternal duty and incorruptness.","answer":"forbearance"},
+  {"id":5,"category":"Confucianism","question":"Zhongyong (golden mean) was considered to be the highest level of virtue by Confucius and Confucian scholars. Zhong(中) doesn't mean \"______\" but a \"moderate\" and \"just right\" way in one's words and deeds.","answer":"compromise"},
+  {"id":6,"category":"Confucianism","question":"As to the way to govern a state, on the one hand, Confucius emphasized rule by virtue and ______ government.","answer":"human"},
+  {"id":7,"category":"Confucianism","question":"With regard to the way to govern a state, on the other hand, Confucius asserted that the people should be made rich first and then ______.","answer":"educated"},
+  {"id":8,"category":"Confucianism","question":"Before Confucius, only the nobility had the right to receive education. He was the first figure in Chinese history to initiate ______ education.","answer":"private"},
+  {"id":9,"category":"Confucianism","question":"\"I teach everyone without making ______ (有教无类),\" Confucius said.","answer":"distinction"},
+  {"id":10,"category":"Confucianism","question":"Confucius regarded lofty ______, great virtue, love for people, and the \"six arts\" as the general principles of education.","answer":"ideals"},
+  {"id":11,"category":"Taoism","question":"The thought of Lao Zi formed the foundation of ______ religion, the most influential indigenous school of religion in China.","answer":"the Taoist"},
+  {"id":12,"category":"Taoism","question":"From the above mentioned relativity of things and concepts Lao Zi continued to draw an important conclusion: \"______ is the movement of Dao,\" or turning back is how the Way moves.","answer":"Reversion"},
+  {"id":13,"category":"Taoism","question":"\"Naturalness\", as an important concept of Lao Zi's philosophy, refers to a natural state of being, an ______ of following the way of nature.","answer":"attitude"},
+  {"id":14,"category":"Taoism","question":"Lao Zi said, \"Dao acts through non-action and it always makes all things possible through ______ with them,\" by which he did not mean that one should do nothing and passively wait for something to be achieved. Neither did he deny human creativity.","answer":"non-interference"},
+  {"id":15,"category":"Taoism","question":"Lao Zi said, \"The greatest virtue is just like water.\" He compared his philosophy of \"______\" to water, to distinguish it from the law of jungle.","answer":"non-contention"},
+  {"id":16,"category":"Taoism","question":"The Chinese idiom of 富在知足 can be translated into English like \"Wealth lies in ______.\"","answer":"contentment"},
+  {"id":17,"category":"Taoism","question":"The Chinese idiom of 物极必反 can be translated into English like \"A state or quality, when reaching the extreme, will eventually turn back to its ______ state or quality.\"","answer":"opposite"},
+  {"id":18,"category":"Taoism","question":"The Chinese idiom of 慎终如始 can be translated into English like \"being ______ at the first and in the end.\"","answer":"careful"},
+  {"id":19,"category":"Taoism","question":"The Chinese idiom of 福祸相依 can be translated into English like \"Misfortune and ______follow one after another.\"","answer":"blessing"},
+  {"id":20,"category":"Taoism","question":"The Chinese idiom of 千里之行始于足下 can be translated into English like \"The highest eminence is to be gained ______.\"","answer":"step by step"},
+  {"id":21,"category":"Chinese Philosophy","question":"Primarily a code of ethics and a system of philosophy, Confucianism has left its ______ on Chinese politics and government, family and society, and art and literature.","answer":"mark"},
+  {"id":22,"category":"Chinese Philosophy","question":"There is no special word in Chinese meaning \"Confucian\" or \"Confucianist,\" members of the Confucian School having always been called ru(儒), a word may be translated as \"______.\"","answer":"literati"},
+  {"id":23,"category":"Chinese Philosophy","question":"It was said that his mother moved house ______ times so that her son could live in a good neighborhood.","answer":"three"},
+  {"id":24,"category":"Chinese Philosophy","question":"It is the ______ longings that have obscured these moral qualities.","answer":"excessive"},
+  {"id":25,"category":"Chinese Philosophy","question":"All distinctions and oppositions are merely relative. This is Zhuang Zi's famous doctrine of the ______of all things(齐物论).","answer":"equality"},
+  {"id":26,"category":"Chinese Philosophy","question":"His total denial and condemnation of human civilization reflected deeper ______ of the Taoists facing greater chaos during the Warring States Period.","answer":"pessimism"},
+  {"id":27,"category":"Chinese Philosophy","question":"It is said that Mo Zi at first a follower of Confucianism but later ______ it to found a system of thought of his own.","answer":"rejected"},
+  {"id":28,"category":"Chinese Philosophy","question":"The ______ School triumphed over the other schools in the 3rd century B. C., and its philosophy was put into strict practice during the brief period of the Qin Dynasty.","answer":"Legalist"},
+  {"id":29,"category":"Chinese Philosophy","question":"Dong Zhongshu(董仲舒) also propounded his doctrine of \"Three Cardinal ______(三纲)\", that is, a sovereign is the guide of his subjects, a father is the guide of his son, and the husband is the guide of his wife.","answer":"Guides"},
+  {"id":30,"category":"Chinese Philosophy","question":"Neo-Confucianism was divided into two schools, the School of Principle(理学), and the School of ______(心学).","answer":"Mind"},
+  {"id":31,"category":"Chinese Culture & Literature","question":"Each year on the 15th day of the 8th lunar month, the Chinese celebrate the memory of Chang E's flight to the moon with the _______ Festival.","answer":"Mid-Autumn"},
+  {"id":32,"category":"Chinese Culture & Literature","question":"The Yellow Emperor, who is also called Xuan Yuan(轩辕), is the legendary founder of the Chinese Empire after his victory over _______ and all other tribes.","answer":"Chi You"},
+  {"id":33,"category":"Chinese Culture & Literature","question":"Basing on folk songs in the state of Chu, the towering genius Qu Yuan, China's _______ known poet, developed these folk songs into a genre of poetry with a number of his immortal poems.","answer":"first"},
+  {"id":34,"category":"Chinese Culture & Literature","question":"The first prolific ci poet in China is _______. About 70 of his ci poems have survived. His representative ci poems were Buddhist Dancers(《菩萨蛮》), The South Recalled(《忆江南》) and some others.","answer":"Wen Tingjun"},
+  {"id":35,"category":"Chinese Culture & Literature","question":"_______ best works are gracefully fluent, musical, and slightly colloquial, not burdened by allusions or intensity like Wen Tingjun's, and his exquisite imagery and delicate suggestivity create a fine effect, such as the Sand of Silk-Washing Stream(《浣溪沙》) and Treading on Grass(《踏莎行》).","answer":"Yan Shu's"},
+  {"id":36,"category":"Chinese Culture & Literature","question":"Jiang Kui modeled himself at first upon Huang Tingjian(黄庭坚), the founder of the _______ School.","answer":"Jiangxi"},
+  {"id":37,"category":"Chinese Culture & Literature","question":"The first distinguished follower of Sima Qian was Ban Gu(班固), author of the first _______ history in China, The History of the Han Dynasty(《汉书》).","answer":"dynastic"},
+  {"id":38,"category":"Chinese Culture & Literature","question":"Generally regarded as China's best _______ novel, The Scholars, a book of 55 chapters, was written by Wu Jingzi(吴敬梓) from Anhui province. The novel portrays a group of feudal scholars and direct criticism at the eight-part essay(八股文) and imperial civil examination system(科举制度).","answer":"satirical"},
+  {"id":39,"category":"Chinese Culture & Literature","question":"One more point worthy of mentions is that the so-called _______________ include Romance of the Three Kingdoms, Water Margin, Journey to the West, and A Dream of the Red Mansions.","answer":"Four Great Classical Novels"},
+  {"id":40,"category":"Chinese Culture & Literature","question":"Unlike Shen Jing, _______ and his followers valued literary quality over strict musical form. He left behind him four Romance plays: The Purple Flute(《紫箫记》) or The Purple Hairpin(《紫钗记》), The Peony Pavilion(《牡丹亭》), The Dream of Nanke(《南柯梦》), and The Dream of Handan(《邯郸梦》).","answer":"Tang Xianzu"},
+  {"id":41,"category":"Chinese Culture & History","question":"The Chinese written language is one of the various world languages with the longest history. Tradition has it that legendary kings or heroes, such as Shen Nong(神农), Huang Di(黄帝), Shao Hao(少昊), Yao(尧) and __________ all created different kinds of writing.","answer":"Cang Jie"},
+  {"id":42,"category":"Chinese Culture & History","question":"The Marquis Yi chime bells consist of ______ bells arranged in three vows.","answer":"65"},
+  {"id":43,"category":"Chinese Culture & History","question":"Of many legends about the Mid-Autumn Festival, the story concerning Hou Yi and ______ is perhaps the most popular.","answer":"Chang E"},
+  {"id":44,"category":"Chinese Culture & History","question":"A famous painter of the Jin Dynasty ________ was the first to put forward the theory of \"making the form show the spirit.\"","answer":"Gu Kaizhi"},
+  {"id":45,"category":"Chinese Culture & History","question":"________ was the first person to introduce er hu(二胡), a two-stringed musical instrument, into the Beijing Opera orchestra.","answer":"Mei Lanfang"},
+  {"id":46,"category":"Chinese Cuisine & Customs","question":"Generally speaking, there are three essential standards by which Chinese cooking is judged, namely, color(色), aroma(香), and taste(味), with ____being the most important.","answer":"taste"},
+  {"id":47,"category":"Chinese Cuisine & Customs","question":"It is commonly recognized that China is the ____ country to grow, produce, and drink tea.","answer":"first"},
+  {"id":48,"category":"Chinese Cuisine & Customs","question":"Drinkers' ____game is a special method in China to help create more joyous atmosphere while drinking.","answer":"wager"},
+  {"id":49,"category":"Chinese Festivals","question":"The Double Seventh Festival falling on the 7th day of the 7th lunar month is a traditional Chinese festival replete with ________.","answer":"romance"},
+  {"id":50,"category":"Chinese Festivals","question":"Legend says that when the news of Qu Yuan's drowning spread, the people from the State of Chu gathered along the banks of the ________ River to pay their respect.","answer":"Miluo"},
+  {"id":51,"category":"Chinese Cuisine & Customs","question":"Chinese people are taught from childhood to \"stand properly, sit properly, and eat properly\", and receive training about ____manners.","answer":"table"},
+  {"id":52,"category":"Chinese Cuisine & Customs","question":"Shandong Cuisine, also known as Lucai(鲁菜), is representative of northern China's cooking and its techniques are widely practised in ____China.","answer":"northeast"},
+  {"id":53,"category":"Chinese Culture & History","question":"Tradition has it that ________ was the first known master of the regular script on which his enormous reputation was built though he was also proficient in the seal and clerical hands.","answer":"Zhong Yao"},
+  {"id":54,"category":"Chinese Cuisine & Customs","question":"Sichuan Cuisine, also known as Chuancai(川菜), is generally regarded as the most famous of Chinese cuisines, especially for being spicy(辣) and ____(香).","answer":"flavorful"},
+  {"id":55,"category":"Chinese Festivals","question":"The custom of hanging lanterns dates back to the early ________ Dynasty.","answer":"Han"},
+  {"id":56,"category":"Chinese Festivals","question":"The ________ color, bright flames, and exploding were what nian feared the most.","answer":"red"}
+];
+
+var searchInput = document.getElementById('search');
+var clearBtn = document.getElementById('clearBtn');
+var resultsEl = document.getElementById('results');
+var resultCount = document.getElementById('resultCount');
+var searchTime = document.getElementById('searchTime');
+
+// Escape HTML
+function esc(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+// Highlight matching terms in text
+function highlight(text, term) {
+  if (!term) return esc(text);
+  var re = new RegExp('(' + term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+  return esc(text).replace(re, '<mark>$1</mark>');
+}
+
+// Main search function
+function doSearch() {
+  var q = searchInput.value.trim();
+  var terms = q ? q.split(/\s+/) : [];
+
+  // Toggle clear button
+  if (q) {
+    clearBtn.classList.add('visible');
+  } else {
+    clearBtn.classList.remove('visible');
+  }
+
+  var startTime = performance.now();
+  var matched = [];
+
+  if (terms.length === 0) {
+    matched = QUESTIONS.slice();
+  } else {
+    for (var i = 0; i < QUESTIONS.length; i++) {
+      var item = QUESTIONS[i];
+      var haystack = (item.question + ' ' + item.answer + ' ' + item.category).toLowerCase();
+      var allMatch = true;
+      for (var j = 0; j < terms.length; j++) {
+        if (haystack.indexOf(terms[j].toLowerCase()) === -1) {
+          allMatch = false;
+          break;
+        }
+      }
+      if (allMatch) {
+        matched.push(item);
+      }
+    }
+  }
+
+  var elapsed = (performance.now() - startTime).toFixed(0);
+
+  // Update stats
+  resultCount.textContent = matched.length === QUESTIONS.length
+    ? '共 ' + QUESTIONS.length + ' 道题目'
+    : '匹配 ' + matched.length + ' / ' + QUESTIONS.length + ' 道题目';
+  searchTime.textContent = elapsed + 'ms';
+
+  // Render
+  if (matched.length === 0) {
+    resultsEl.innerHTML = '<div class="empty"><div class="icon">&#9749;</div><p>没有匹配的题目<br>试试其他关键词</p></div>';
+    return;
+  }
+
+  var html = '';
+  // Use first term for highlighting, or empty if no search
+  var hlTerm = terms.length > 0 ? terms[0] : '';
+
+  for (var k = 0; k < matched.length; k++) {
+    var m = matched[k];
+    html += '<div class="card" onclick="this.classList.toggle(\'revealed\')">';
+    html += '<span class="tag">' + esc(m.category) + '</span>';
+    html += '<div class="q">' + highlight(m.question, hlTerm) + '</div>';
+    html += '<div class="a-row">';
+    html += '<span class="a-label">Answer</span>';
+    html += '<span class="a-val">' + highlight(m.answer, hlTerm) + '</span>';
+    html += '</div>';
+    html += '</div>';
+  }
+
+  resultsEl.innerHTML = html;
+}
+
+// Events
+searchInput.addEventListener('input', doSearch);
+clearBtn.addEventListener('click', function() {
+  searchInput.value = '';
+  doSearch();
+  searchInput.focus();
+});
+
+// Initial render
+doSearch();
+</script>
+</body>
+</html>
